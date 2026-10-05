@@ -118,6 +118,137 @@ else:
     skipped('GSS acceptor name fallback test',
             '%s does not canonicalize to a different name' % hostname)
 
+# Test the target name check when continuing a mutual-auth initiator
+# context.  The third t_accname argument is the target name passed to
+# the second gss_init_sec_context() call.
+bad_name_msg = 'gss_init_sec_context: An invalid name was supplied'
+
+# The same principal or host-based name is accepted.
+realm.run(['./t_accname', 'p:' + realm.host_princ, 'h:host',
+           'p:' + realm.host_princ], expected_msg=realm.host_princ)
+realm.run(['./t_accname', 'h:host@' + hostname, 'h:host',
+           'h:host@' + hostname], expected_msg=realm.host_princ)
+
+# A separately imported host-based name for the same service and host
+# is accepted even if its principal differs.  With fallback
+# canonicalization, the hostname case is preserved in the imported
+# principal, so the principals differ but the host names match
+# case-insensitively.
+realm.run(['./t_accname', 'h:host@' + hostname, 'h:host',
+           'h:host@' + hostname.upper()], expected_msg=realm.host_princ)
+realm.run(['./t_accname', 'h:host@' + hostname.upper(), 'h:host',
+           'h:host@' + hostname], expected_msg=realm.host_princ)
+
+# A host-based name with a different service or host is rejected.
+realm.run(['./t_accname', 'h:host@' + hostname, 'h:host',
+           'h:service1@' + hostname], expected_code=1,
+          expected_msg=bad_name_msg)
+realm.run(['./t_accname', 'h:host@' + hostname, 'h:host',
+           'h:HOST@' + hostname], expected_code=1, expected_msg=bad_name_msg)
+realm.run(['./t_accname', 'h:host@' + hostname, 'h:host',
+           'h:host@-nomatch-'], expected_code=1, expected_msg=bad_name_msg)
+
+# A principal name and host-based name are not treated as the same
+# target unless their principals match.
+realm.run(['./t_accname', 'p:' + realm.host_princ, 'h:host',
+           'h:host@' + hostname], expected_code=1, expected_msg=bad_name_msg)
+realm.run(['./t_accname', 'h:host@' + hostname, 'h:host',
+           'p:' + realm.host_princ], expected_code=1,
+          expected_msg=bad_name_msg)
+realm.run(['./t_accname', 'p:' + realm.host_princ, 'h:host',
+           'p:service1/barack'], expected_code=1, expected_msg=bad_name_msg)
+
+# Simulate a host-based target name being canonicalized differently on
+# its two imports, as can happen if DNS answers change between the two
+# gss_init_sec_context() calls.  Both configurations canonicalize at
+# import time without DNS; the second qualifies short names, so
+# "localhost" becomes "localhost.example.com" on the second import.
+canon1_conf = {'libdefaults': {'dns_canonicalize_hostname': 'false'}}
+canon2_conf = {'libdefaults': {'dns_canonicalize_hostname': 'false',
+                               'qualify_shortname': 'example.com'}}
+canon1 = realm.special_env('canon1', False, krb5_conf=canon1_conf)
+canon2 = realm.special_env('canon2', False, krb5_conf=canon2_conf)
+recanon = dict(canon1)
+recanon['T_ACCNAME_CONT_KRB5_CONFIG'] = canon2['KRB5_CONFIG']
+realm.run(['./t_accname', 'h:http@localhost', 'h:http', 'h:http@localhost'],
+          env=recanon, expected_msg='http/localhost')
+# A different host is still rejected under the same configurations.
+realm.run(['./t_accname', 'h:http@localhost', 'h:http', 'h:http@otherhost'],
+          env=recanon, expected_code=1, expected_msg=bad_name_msg)
+
+# The hostname is case-insensitive, but a :port or :instance trailer
+# identifies a case-sensitive principal component.  Use synthetic hosts
+# and fallback canonicalization to avoid DNS dependencies.
+instance_princ = 'MSSQLSvc/server.example.com:InstanceA'
+port_princ = 'MSSQLSvc/server.example.com:1433'
+ipv6_princ = 'host/2001:db8::a'
+for princ in (instance_princ, port_princ, ipv6_princ):
+    realm.addprinc(princ)
+    realm.extract_keytab(princ, realm.keytab)
+
+for options in ([], ['--spnego']):
+    cmd = ['./t_accname'] + options
+    realm.run(cmd + ['h:MSSQLSvc@server.example.com:InstanceA', 'h:MSSQLSvc',
+                     'h:MSSQLSvc@SERVER.EXAMPLE.COM:InstanceA'],
+              expected_msg=instance_princ)
+    for host in ('server.example.com:instancea',
+                 'server.example.com:InstanceB', 'server.example.com',
+                 'server.example.com:'):
+        realm.run(cmd + ['h:MSSQLSvc@server.example.com:InstanceA',
+                         'h:MSSQLSvc', 'h:MSSQLSvc@' + host],
+                  expected_code=1, expected_msg=bad_name_msg)
+    realm.run(cmd + ['h:MSSQLSvc@server.example.com:1433', 'h:MSSQLSvc',
+                     'h:MSSQLSvc@SERVER.EXAMPLE.COM:1433'],
+              expected_msg=port_princ)
+    realm.run(cmd + ['h:MSSQLSvc@server.example.com:1433', 'h:MSSQLSvc',
+                     'h:MSSQLSvc@server.example.com:1434'],
+              expected_code=1, expected_msg=bad_name_msg)
+    realm.run(cmd + ['h:host@' + hostname, 'h:host',
+                     'h:host@' + hostname + ':1433'],
+              expected_code=1, expected_msg=bad_name_msg)
+    realm.run(cmd + ['h:host@2001:db8::a', 'h:host', 'h:host@2001:DB8::A'],
+              expected_msg=ipv6_princ)
+    realm.run(cmd + ['h:host@2001:db8::a', 'h:host', 'h:host@2001:db8::b'],
+              expected_code=1, expected_msg=bad_name_msg)
+
+# Force a different realm on the second import to exercise hostless
+# comparisons even when the machine's hostname is fully qualified.
+hostless_conf = {'libdefaults': {'dns_canonicalize_hostname': 'false'},
+                 'domain_realm': {hostname: 'OTHER.REALM'}}
+hostless_env = realm.special_env('hostless', False, krb5_conf=hostless_conf)
+hostless = dict(canon1)
+hostless['T_ACCNAME_CONT_KRB5_CONFIG'] = hostless_env['KRB5_CONFIG']
+
+for options in ([], ['--spnego']):
+    cmd = ['./t_accname'] + options
+    realm.run(cmd + ['h:host', 'h:host', 'h:host'], env=hostless,
+              expected_msg=realm.host_princ)
+    realm.run(cmd + ['h:host', 'h:host', 'h:service1'], env=hostless,
+              expected_code=1, expected_msg=bad_name_msg)
+    realm.run(cmd + ['h:host', 'h:host', 'h:host@' + hostname], env=hostless,
+              expected_code=1, expected_msg=bad_name_msg)
+    realm.run(cmd + ['h:host@' + hostname, 'h:host', 'h:host'], env=hostless,
+              expected_code=1, expected_msg=bad_name_msg)
+
+    # With fallback canonicalization, imported host-based principals have
+    # an empty realm.  Explicitly import that same principal in each order.
+    empty_realm_princ = 'p:host/' + hostname + '@'
+    realm.run(cmd + [empty_realm_princ, 'h:host', 'h:host@' + hostname],
+              expected_msg=realm.host_princ)
+    realm.run(cmd + ['h:host@' + hostname, 'h:host', empty_realm_princ],
+              expected_msg=realm.host_princ)
+    realm.run(cmd + ['h:http@localhost', 'h:http', 'h:http@localhost'],
+              env=recanon, expected_msg='http/localhost')
+    realm.run(cmd + ['h:http@localhost', 'h:http', 'h:http@otherhost'],
+              env=recanon, expected_code=1, expected_msg=bad_name_msg)
+
+# Corrupt the encrypted AP-REP while using an equivalent target with a
+# different imported principal.  Name matching must not bypass reply
+# authentication.  Keep Kerberos framing intact so decryption is exercised.
+realm.run(['./t_accname', '--corrupt-reply', 'h:http@localhost', 'h:http',
+           'h:http@localhost'], env=recanon, expected_code=1,
+          expected_msg='gss_init_sec_context: Decrypt integrity check failed')
+
 # Test krb5_gss_import_cred.
 realm.run(['./t_imp_cred', 'p:service1/barack'])
 realm.run(['./t_imp_cred', 'p:service1/barack', 'service1/barack'])

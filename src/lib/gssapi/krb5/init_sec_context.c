@@ -1,6 +1,6 @@
 /* -*- mode: c; c-basic-offset: 4; indent-tabs-mode: nil -*- */
 /*
- * Copyright 2000, 2002, 2003, 2007, 2008 by the Massachusetts Institute of
+ * Copyright 2000, 2002, 2003, 2007, 2008, 2026 by the Massachusetts Institute of
  * Technology.  All Rights Reserved.
  *
  * Export of this software from the United States of America may
@@ -232,6 +232,46 @@ cleanup:
 
     return code;
 }
+
+/* Return the hostname length, excluding a single-colon :port or :instance
+ * trailer as in sn2princ.c.  Multiple colons indicate an IPv6 address. */
+static size_t
+hostname_len(const char *host)
+{
+    const char *colon = strchr(host, ':');
+
+    if (colon == NULL || colon[1] == '\0' || strchr(colon + 1, ':') != NULL)
+        return strlen(host);
+    return colon - host;
+}
+
+/*
+ * Host-based names can resolve to different principals on separate imports.
+ * Allow equivalent input names, preserving service and instance case.  The
+ * reply is still authenticated using the target selected by the first call;
+ * accepting a new import does not change the context's target or keys.
+ */
+static krb5_boolean
+same_target(krb5_context context, krb5_gss_name_t name1,
+            krb5_gss_name_t name2)
+{
+    size_t len1, len2;
+
+    if (krb5_principal_compare(context, name1->princ, name2->princ))
+        return TRUE;
+
+    if (name1->service == NULL || name2->service == NULL ||
+        strcmp(name1->service, name2->service) != 0)
+        return FALSE;
+    if (name1->host == NULL || name2->host == NULL)
+        return name1->host == name2->host;
+    len1 = hostname_len(name1->host);
+    len2 = hostname_len(name2->host);
+    return len1 == len2 &&
+        strncasecmp(name1->host, name2->host, len1) == 0 &&
+        strcmp(name1->host + len1, name2->host + len2) == 0;
+}
+
 struct gss_checksum_data {
     krb5_gss_ctx_id_rec *ctx;
     krb5_gss_cred_id_t cred;
@@ -725,6 +765,7 @@ mutual_auth(
     krb5_error *krb_error;
     krb5_error_code code;
     krb5int_access kaccess;
+    krb5_gss_name_t target;
 
     major_status = GSS_S_FAILURE;
 
@@ -733,6 +774,7 @@ mutual_auth(
         goto fail;
 
     ctx = (krb5_gss_ctx_id_t) *context_handle;
+    target = (krb5_gss_name_t)target_name;
 
     /* make sure the context is non-established, and that certain
        arguments are unchanged */
@@ -743,7 +785,7 @@ mutual_auth(
         goto fail;
     }
 
-    if (! kg_compare_name(context, ctx->there, (krb5_gss_name_t)target_name)) {
+    if (!same_target(context, ctx->there, target)) {
         (void)krb5_gss_delete_sec_context(minor_status,
                                           context_handle, NULL);
         code = 0;
