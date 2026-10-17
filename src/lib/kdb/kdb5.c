@@ -2336,6 +2336,10 @@ krb5_db_update_tl_data(krb5_context context, krb5_int16 *n_tl_datap,
     /* If necessary, chain a new record in the beginning and point at it.  */
 
     if (!tl_data) {
+        if (*n_tl_datap < 0 || *n_tl_datap >= INT16_MAX) {
+            free(tmp);
+            return EINVAL;
+        }
         tl_data = calloc(1, sizeof(*tl_data));
         if (tl_data == NULL) {
             free(tmp);
