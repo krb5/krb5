@@ -9,6 +9,16 @@ realm = K5Realm(create_host=False,get_creds=False, kdc_conf=unix_conf)
 realm.start_kadmind()
 realm.prep_kadmin()
 
+# Regression test for #9285 (kpasswd server checks auth using
+# uncanonicalized target principal name).  Self-service kpasswd should
+# fail when using an alias name.
+mark('password changing using alias ticket')
+realm.run([kadminl, 'alias', 'a', realm.user_princ])
+pwinput = password('user') + '\nabcd\nabcd\n'
+realm.run([kpasswd, 'a'], input=pwinput, expected_code=2,
+          expected_msg='Access denied: Unauthorized request')
+realm.run([kadminl, 'delprinc', 'a'])
+
 # Mark a principal as expired and change its password through kinit.
 mark('password change via kinit')
 realm.run([kadminl, 'modprinc', '-pwexpire', '1 day ago', 'user'])
