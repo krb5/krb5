@@ -421,6 +421,7 @@ local.properties
 /src/tests/s2p
 /src/tests/s4u2proxy
 /src/tests/s4u2self
+/src/tests/t_cve-2026-131918
 /src/tests/t_inetd
 /src/tests/unlockiter
 
