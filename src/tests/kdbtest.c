@@ -111,6 +111,12 @@ static krb5_tl_data tl_no_policy = { NULL, KRB5_TL_KADM_DATA, 24,
                                        "\x00\x00\x00\x00\x00\x00\x00\x00"
                                        "\x00\x00\x00\x02\x00\x00\x00\x00") };
 
+/* A master key for exercising krb5_dbe_encrypt_key_data(). */
+static uint8_t mkey_bytes[32];
+static krb5_keyblock sample_mkey = { KV5M_KEYBLOCK,
+                                     ENCTYPE_AES256_CTS_HMAC_SHA1_96, 32,
+                                     mkey_bytes };
+
 static krb5_key_data keys[] = {
     {
         2,                          /* key_data_ver */
@@ -283,6 +289,9 @@ main(void)
     krb5_pa_data **e_data;
     const char *status;
     int count;
+    krb5_keyblock big_key = { KV5M_KEYBLOCK, ENCTYPE_AES256_CTS_HMAC_SHA1_96,
+                              0, NULL };
+    krb5_key_data kd;
 
     CHECK(krb5_init_context_profile(NULL, KRB5_INIT_CONTEXT_KDC, &ctx));
 
@@ -409,6 +418,15 @@ main(void)
     count = 0;
     CHECK(krb5_db_iterate(ctx, "xy*", iter_princ_handler, &count, 0));
     CHECK_COND(count == 1);
+
+    /* Check that a key too large for the 16-bit key data length is rejected
+     * when encrypting it in the master key. */
+    big_key.length = 65536;
+    big_key.contents = calloc(1, big_key.length);
+    CHECK_COND(big_key.contents != NULL);
+    CHECK_COND(krb5_dbe_encrypt_key_data(ctx, &sample_mkey, &big_key, NULL, 1,
+                                         &kd) != 0);
+    free(big_key.contents);
 
     CHECK(krb5_db_fini(ctx));
     CHECK_COND(krb5_db_inited(ctx) != 0);
