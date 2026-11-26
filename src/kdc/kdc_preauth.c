@@ -1343,9 +1343,16 @@ check_padata(krb5_context context, krb5_kdcpreauth_rock rock,
              kdc_preauth_respond_fn respond, void *arg)
 {
     struct padata_state *state;
+    size_t count;
 
     if (request->padata == 0) {
         (*respond)(arg, 0);
+        return;
+    }
+
+    for (count = 0; request->padata[count] != NULL; count++);
+    if (count > 64) {
+        (*respond)(arg, KRB5KDC_ERR_PREAUTH_FAILED);
         return;
     }
 
