@@ -1361,6 +1361,7 @@ def cross_realms(num, xtgts=None, args=None, **keywords):
 _default_krb5_conf = {
     'libdefaults': {
         'default_realm': '$realm',
+        'dns_lookup_realm': 'false',
         'dns_lookup_kdc': 'false',
         'dns_canonicalize_hostname': 'fallback',
         'qualify_shortname': '',
