@@ -105,6 +105,10 @@ static krb5_tl_data tl1 = { &tl2, KRB5_TL_LAST_PWD_CHANGE, 4, U("\1\2\3\4") };
 /* A zero-length db_args value, as kadmind can receive from a client. */
 static krb5_tl_data tl_empty_db_args = { NULL, KRB5_TL_DB_ARGS, 0, NULL };
 
+/* An mkey_aux value declaring a 4096-byte key but containing no key bytes. */
+static krb5_tl_data tl_trunc_mkey_aux = { NULL, KRB5_TL_MKEY_AUX, 10,
+                                          U("\1\0\1\0\1\0\1\0\0\20") };
+
 /* An encoded osa_print_enc with no policy reference. */
 static krb5_tl_data tl_no_policy = { NULL, KRB5_TL_KADM_DATA, 24,
                                      U("\x12\x34\x5C\x01\x00\x00\x00\x00"
@@ -286,6 +290,7 @@ main(void)
 {
     krb5_db_entry *ent;
     osa_policy_ent_t pol;
+    krb5_mkey_aux_node *mkey_aux;
     krb5_pa_data **e_data;
     const char *status;
     int count;
@@ -412,6 +417,13 @@ main(void)
     /* Check that a zero-length db_args tl-data value is rejected. */
     CHECK(krb5_dbe_update_tl_data(ctx, ent, &tl_empty_db_args));
     CHECK_COND(krb5_db_put_principal(ctx, ent) == EINVAL);
+
+    /* Check that an mkey_aux tl-data value is rejected if it declares a key
+     * length reaching past the end of the record. */
+    CHECK(krb5_dbe_update_tl_data(ctx, ent, &tl_trunc_mkey_aux));
+    CHECK_COND(krb5_dbe_lookup_mkey_aux(ctx, ent, &mkey_aux) ==
+               KRB5_KDB_TRUNCATED_RECORD);
+
     krb5_db_free_principal(ctx, ent);
 
     /* Exercise principal iteration code. */
