@@ -649,6 +649,10 @@ ulog_conv_2dbentry(krb5_context context, krb5_db_entry **entry,
             break;
 
         case AT_KEYDATA:
+            if (u.av_keydata.av_keydata_len > INT16_MAX) {
+                ret = EINVAL;
+                goto cleanup;
+            }
             if (!is_add)
                 prev_n_keys = ent->n_key_data;
             else
@@ -685,21 +689,26 @@ ulog_conv_2dbentry(krb5_context context, krb5_db_entry **entry,
                 }
 
                 for (cnt = 0; cnt < kp->key_data_ver; cnt++) {
-                    kp->key_data_type[cnt] =  (krb5_int16)kv->k_enctype.k_enctype_val[cnt];
-                    kp->key_data_length[cnt] = (krb5_int16)kv->k_contents.k_contents_val[cnt].utf8str_t_len;
-                    newptr = realloc(kp->key_data_contents[cnt],
-                                     kp->key_data_length[cnt]);
-                    if (newptr == NULL) {
-                        ret = ENOMEM;
+                    utf8str_t *kc = &kv->k_contents.k_contents_val[cnt];
+
+                    if (kc->utf8str_t_len > INT16_MAX) {
+                        ret = EINVAL;
                         goto cleanup;
                     }
-                    kp->key_data_contents[cnt] = newptr;
+                    kp->key_data_type[cnt] =  (krb5_int16)kv->k_enctype.k_enctype_val[cnt];
+                    kp->key_data_length[cnt] = (krb5_int16)kc->utf8str_t_len;
 
-                    (void) memset(kp->key_data_contents[cnt], 0,
-                                  kp->key_data_length[cnt]);
-                    (void) memcpy(kp->key_data_contents[cnt],
-                                  kv->k_contents.k_contents_val[cnt].utf8str_t_val,
-                                  kp->key_data_length[cnt]);
+                    /* A zero length is valid for a salt, and realloc() may
+                     * free its argument when asked for zero bytes. */
+                    free(kp->key_data_contents[cnt]);
+                    kp->key_data_contents[cnt] = NULL;
+                    if (kc->utf8str_t_len == 0)
+                        continue;
+                    kp->key_data_contents[cnt] = k5memdup(kc->utf8str_t_val,
+                                                          kc->utf8str_t_len,
+                                                          &ret);
+                    if (kp->key_data_contents[cnt] == NULL)
+                        goto cleanup;
                 }
             }
             break;
