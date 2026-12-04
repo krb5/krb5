@@ -1747,6 +1747,7 @@ krb5_dbe_lookup_mkey_aux(krb5_context context, krb5_db_entry *entry,
     krb5_mkey_aux_node *head_data = NULL, *new_data = NULL,
         *prev_data = NULL;
     krb5_octet *curloc; /* current location pointer */
+    int sizeleft;       /* bytes left in the tl_data contents */
     krb5_error_code code;
 
     tl_data.tl_data_type = KRB5_TL_MKEY_AUX;
@@ -1757,6 +1758,10 @@ krb5_dbe_lookup_mkey_aux(krb5_context context, krb5_db_entry *entry,
         *mkey_aux_data_list = NULL;
         return (0);
     } else {
+        /* the record must be long enough to hold the version field */
+        if (tl_data.tl_data_length < 2)
+            return (KRB5_KDB_TRUNCATED_RECORD);
+
         /* get version to determine how to parse the data */
         krb5_kdb_decode_int16(tl_data.tl_data_contents, version);
         if (version == 1) {
@@ -1766,8 +1771,16 @@ krb5_dbe_lookup_mkey_aux(krb5_context context, krb5_db_entry *entry,
 
             /* curloc points to first tuple entry in the tl_data_contents */
             curloc = tl_data.tl_data_contents + sizeof(version);
+            sizeleft = tl_data.tl_data_length - sizeof(version);
 
-            while (curloc < (tl_data.tl_data_contents + tl_data.tl_data_length)) {
+            while (sizeleft > 0) {
+
+                /* each tuple entry starts with four 16-bit fields */
+                if (sizeleft < 8) {
+                    krb5_dbe_free_mkey_aux_list(context, head_data);
+                    return (KRB5_KDB_TRUNCATED_RECORD);
+                }
+                sizeleft -= 8;
 
                 new_data = (krb5_mkey_aux_node *) malloc(sizeof(krb5_mkey_aux_node));
                 if (new_data == NULL) {
@@ -1785,6 +1798,13 @@ krb5_dbe_lookup_mkey_aux(krb5_context context, krb5_db_entry *entry,
                 curloc += sizeof(krb5_ui_2);
                 krb5_kdb_decode_int16(curloc, new_data->latest_mkey.key_data_length[0]);
                 curloc += sizeof(krb5_ui_2);
+
+                if (sizeleft < new_data->latest_mkey.key_data_length[0]) {
+                    krb5_dbe_free_mkey_aux_list(context, head_data);
+                    free(new_data);
+                    return (KRB5_KDB_TRUNCATED_RECORD);
+                }
+                sizeleft -= new_data->latest_mkey.key_data_length[0];
 
                 new_data->latest_mkey.key_data_contents[0] = (krb5_octet *)
                     malloc(new_data->latest_mkey.key_data_length[0]);
@@ -1943,6 +1963,10 @@ krb5_dbe_lookup_actkvno(krb5_context context, krb5_db_entry *entry,
         head_data->act_time = 0; /* earliest time possible */
         head_data->act_kvno = earliest_kvno;
     } else {
+        /* the record must be long enough to hold the version field */
+        if (tl_data.tl_data_length < 2)
+            return (KRB5_KDB_TRUNCATED_RECORD);
+
         /* get version to determine how to parse the data */
         krb5_kdb_decode_int16(tl_data.tl_data_contents, version);
         if (version == 1) {
