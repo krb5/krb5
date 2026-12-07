@@ -114,6 +114,13 @@ test_array(void)
 
     k5_json_release(v1);
     k5_json_release(v2);
+
+    /* Overwriting a slot with its own solely-owned value must not UAF. */
+    v = k5_json_array_get(a, 0);
+    k5_json_array_set(a, 0, v);
+    check(strcmp(k5_json_string_utf8(k5_json_array_get(a, 0)), "abc") == 0,
+          "array[0] self-set");
+
     k5_json_release(a);
 
     k5_json_array_fmt(&a, "vnbiLssB", v3, 1, 9, (long long)-6, "def", NULL,
@@ -176,6 +183,13 @@ test_object(void)
 
     k5_json_release(v1);
     k5_json_release(v2);
+
+    /* Overwriting a key with its own solely-owned value must not UAF. */
+    k5_json_object_set(object, "key2", k5_json_object_get(object, "key2"));
+    check(strcmp(k5_json_string_utf8(k5_json_object_get(object, "key2")),
+                 "hejsan") == 0,
+          "object key2 self-set");
+
     k5_json_release(object);
 }
 

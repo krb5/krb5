@@ -264,10 +264,13 @@ k5_json_array_get(k5_json_array array, size_t idx)
 void
 k5_json_array_set(k5_json_array array, size_t idx, k5_json_value val)
 {
+    k5_json_value old;
+
     if (idx >= array->len)
         abort();
-    k5_json_release(array->values[idx]);
+    old = array->values[idx];
     array->values[idx] = k5_json_retain(val);
+    k5_json_release(old);
 }
 
 int
@@ -431,16 +434,18 @@ k5_json_object_set(k5_json_object obj, const char *key, k5_json_value val)
 
     ent = object_search(obj, key);
     if (ent != NULL) {
-        k5_json_release(ent->value);
         if (val == NULL) {
             /* Remove this key. */
+            k5_json_release(ent->value);
             free(ent->key);
             for (i = ent - obj->entries; i < obj->len - 1; i++)
                 obj->entries[i] = obj->entries[i + 1];
             obj->len--;
         } else {
             /* Overwrite this key's value with the new one. */
+            k5_json_value old = ent->value;
             ent->value = k5_json_retain(val);
+            k5_json_release(old);
         }
         return 0;
     }
