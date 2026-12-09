@@ -38,13 +38,14 @@
 static char sccsid[] = "@(#)rec_delete.c	8.7 (Berkeley) 7/14/94";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "recno.h"
 
 static int rec_rdelete __P((BTREE *, recno_t));

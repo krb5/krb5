@@ -38,13 +38,14 @@
 static char sccsid[] = "@(#)bt_delete.c	8.13 (Berkeley) 7/28/94";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "btree.h"
 
 static int __bt_bdelete __P((BTREE *, const DBT *));

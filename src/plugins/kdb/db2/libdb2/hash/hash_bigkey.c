@@ -55,6 +55,8 @@ static char sccsid[] = "@(#)hash_bigkey.c	8.5 (Berkeley) 11/2/95";
  *	collect_key
  *	collect_data
  */
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <stdlib.h>
@@ -64,7 +66,6 @@ static char sccsid[] = "@(#)hash_bigkey.c	8.5 (Berkeley) 11/2/95";
 #include <assert.h>
 #endif
 
-#include "db-int.h"
 #include "hash.h"
 #include "page.h"
 #include "extern.h"

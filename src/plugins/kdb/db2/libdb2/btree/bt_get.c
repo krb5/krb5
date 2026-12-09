@@ -38,13 +38,14 @@
 static char sccsid[] = "@(#)bt_get.c	8.6 (Berkeley) 7/20/94";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <errno.h>
 #include <stddef.h>
 #include <stdio.h>
 
-#include "db-int.h"
 #include "btree.h"
 
 /*
