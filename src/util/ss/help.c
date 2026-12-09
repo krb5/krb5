@@ -5,13 +5,13 @@
  * For copyright info, see copyright.h.
  */
 
+#include "ss_internal.h"
 #include <sys/param.h>
 #include <sys/types.h>
 #include <errno.h>
 #include <sys/file.h>
 #include <fcntl.h>      /* just for O_* */
 #include <sys/wait.h>
-#include "ss_internal.h"
 #include "copyright.h"
 
 
