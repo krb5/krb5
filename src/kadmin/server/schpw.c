@@ -44,7 +44,7 @@ process_chpw_request(krb5_context context, void *server_handle, char *realm,
 
     *rep = empty_data();
 
-    if (req->length < 4) {
+    if (req->length < 6) {
         /* either this, or the server is printing bad messages,
            or the caller passed in garbage */
         ret = KRB5KRB_AP_ERR_MODIFIED;
