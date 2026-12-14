@@ -131,16 +131,22 @@ ktutil_add_entry(int argc, char *argv[], int sci_idx, void *info_ptr)
 
     for (i = 1; i < argc; i++) {
         if ((strlen(argv[i]) == 2) && !strncmp(argv[i], "-p", 2)) {
-            princ = argv[++i];
+            if (++i >= argc)
+                goto usage;
+            princ = argv[i];
             continue;
         }
         if ((strlen(argv[i]) == 2) && !strncmp(argv[i], "-k", 2)) {
-            kvno = (krb5_kvno) atoi(argv[++i]);
+            if (++i >= argc)
+                goto usage;
+            kvno = atoi(argv[i]);
             use_kvno++;
             continue;
         }
         if ((strlen(argv[i]) == 2) && !strncmp(argv[i], "-e", 2)) {
-            enctype = argv[++i];
+            if (++i >= argc)
+                goto usage;
+            enctype = argv[i];
             continue;
         }
         if ((strlen(argv[i]) == 9) && !strncmp(argv[i], "-password", 9)) {
@@ -152,7 +158,9 @@ ktutil_add_entry(int argc, char *argv[], int sci_idx, void *info_ptr)
             continue;
         }
         if ((strlen(argv[i]) == 2) && !strncmp(argv[i], "-s", 2)) {
-            salt = argv[++i];
+            if (++i >= argc)
+                goto usage;
+            salt = argv[i];
             continue;
         }
         if ((strlen(argv[i]) == 2) && !strncmp(argv[i], "-f", 2))
@@ -160,11 +168,8 @@ ktutil_add_entry(int argc, char *argv[], int sci_idx, void *info_ptr)
     }
 
     if (princ == NULL || use_pass + use_key != 1 || !use_kvno ||
-        (fetch && salt != NULL)) {
-        fprintf(stderr, _("usage: %s (-key | -password) -p principal "
-                          "-k kvno [-e enctype] [-f|-s salt]\n"), argv[0]);
-        return;
-    }
+        (fetch && salt != NULL))
+        goto usage;
     if (!fetch && enctype == NULL) {
         fprintf(stderr, _("enctype must be specified if not using -f\n"));
         return;
@@ -174,6 +179,11 @@ ktutil_add_entry(int argc, char *argv[], int sci_idx, void *info_ptr)
                         use_pass, salt);
     if (retval)
         com_err(argv[0], retval, _("while adding new entry"));
+    return;
+
+usage:
+    fprintf(stderr, _("usage: %s (-key | -password) -p principal "
+                      "-k kvno [-e enctype] [-f|-s salt]\n"), argv[0]);
 }
 
 void
