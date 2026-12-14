@@ -35,6 +35,8 @@
 static char sccsid[] = "@(#)rec_put.c	8.7 (Berkeley) 8/18/94";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <errno.h>
@@ -42,7 +44,6 @@ static char sccsid[] = "@(#)rec_put.c	8.7 (Berkeley) 8/18/94";
 #include <stdlib.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "recno.h"
 
 /*

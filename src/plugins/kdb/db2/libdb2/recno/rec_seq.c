@@ -35,6 +35,8 @@
 static char sccsid[] = "@(#)rec_seq.c	8.3 (Berkeley) 7/14/94";
 #endif /* not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <errno.h>
@@ -42,7 +44,6 @@ static char sccsid[] = "@(#)rec_seq.c	8.3 (Berkeley) 7/14/94";
 #include <stdio.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "recno.h"
 
 /*

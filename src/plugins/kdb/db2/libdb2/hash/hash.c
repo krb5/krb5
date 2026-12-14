@@ -38,6 +38,8 @@
 static char sccsid[] = "@(#)hash.c	8.12 (Berkeley) 11/7/95";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/param.h>
 #include <sys/stat.h>
 
@@ -51,7 +53,6 @@ static char sccsid[] = "@(#)hash.c	8.12 (Berkeley) 11/7/95";
 #include <assert.h>
 #endif
 
-#include "db-int.h"
 #include "hash.h"
 #include "page.h"
 #include "extern.h"

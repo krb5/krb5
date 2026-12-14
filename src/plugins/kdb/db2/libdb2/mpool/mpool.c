@@ -35,6 +35,8 @@
 static char sccsid[] = "@(#)mpool.c	8.7 (Berkeley) 11/2/95";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/param.h>
 #include <sys/stat.h>
 
@@ -44,7 +46,6 @@ static char sccsid[] = "@(#)mpool.c	8.7 (Berkeley) 11/2/95";
 #include <string.h>
 #include <unistd.h>
 
-#include "db-int.h"
 #include "mpool.h"
 
 static BKT *mpool_bkt __P((MPOOL *));

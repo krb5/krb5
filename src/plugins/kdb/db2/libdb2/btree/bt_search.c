@@ -38,11 +38,12 @@
 static char sccsid[] = "@(#)bt_search.c	8.9 (Berkeley) 10/26/95";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <stdio.h>
 
-#include "db-int.h"
 #include "btree.h"
 
 static int __bt_snext __P((BTREE *, PAGE *, const DBT *, int *));
