@@ -729,8 +729,11 @@ kg_fixup_padding_iov(OM_uint32 *minor_status, gss_iov_buffer_desc *iov,
     p = (unsigned char *)padding->buffer.value;
     padlength = p[padding->buffer.length - 1];
 
+    /* The pad length is chosen by the sender, so it may be smaller than the
+     * padding buffer; reject that case, as the relative pad length computed
+     * below would underflow. */
     if (data->buffer.length + padding->buffer.length < padlength ||
-        padlength == 0) {
+        padlength < padding->buffer.length || padlength == 0) {
         *minor_status = (OM_uint32)KRB5_BAD_MSIZE;
         return GSS_S_DEFECTIVE_TOKEN;
     }

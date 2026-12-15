@@ -71,6 +71,11 @@
  *
  * 9. In the mechglue, truncated encapsulation in the initial context token can
  *    cause input buffer overruns in gss_accept_sec_context().
+ *
+ * 10. A pre-CFX wrap token processed with an IOV array whose padding buffer is
+ *     longer than the pad length in the plaintext causes an integer underflow
+ *     when compensating the data and padding buffers, leaving the data buffer
+ *     longer than its contents.
  */
 
 #include "k5-int.h"
@@ -714,6 +719,41 @@ test_bad_pad(gss_ctx_id_t ctx, const struct test *test)
     (void)gss_release_buffer(&minor, &out);
 }
 
+/*
+ * Unwrap a valid wrap token using an IOV array with a padding buffer longer
+ * than the pad length in the plaintext.  Both values are chosen by the sender,
+ * so a peer can make them disagree.
+ */
+static void
+test_long_padding_iov(gss_ctx_id_t ctx, const struct test *test)
+{
+    OM_uint32 minor, major;
+    unsigned char buf[128];
+    size_t headerlen;
+    gss_iov_buffer_desc iov[3];
+
+    /* ASN.1 wrapper | token ID | 14-byte header | checksum | confounder */
+    headerlen = 15 + 14 + test->cksum_size + 8;
+    assert(headerlen < test->wrap1len && test->wrap1len <= sizeof(buf));
+    memcpy(buf, test->wrap1, test->wrap1len);
+
+    /* Count the whole message as padding.  Its last byte is the pad length,
+     * which is 1 for these tokens. */
+    iov[0].type = GSS_IOV_BUFFER_TYPE_HEADER;
+    iov[0].buffer.value = buf;
+    iov[0].buffer.length = headerlen;
+    iov[1].type = GSS_IOV_BUFFER_TYPE_DATA;
+    iov[1].buffer.value = buf + headerlen;
+    iov[1].buffer.length = 0;
+    iov[2].type = GSS_IOV_BUFFER_TYPE_PADDING;
+    iov[2].buffer.value = buf + headerlen;
+    iov[2].buffer.length = test->wrap1len - headerlen;
+
+    major = gss_unwrap_iov(&minor, ctx, NULL, NULL, iov, 3);
+    if (major != GSS_S_DEFECTIVE_TOKEN)
+        abort();
+}
+
 static void
 try_accept(void *value, size_t len)
 {
@@ -784,6 +824,7 @@ main(int argc, char **argv)
         test_short_header_iov(ctx, &tests[i]);
         test_short_checksum(ctx, &tests[i]);
         test_bad_pad(ctx, &tests[i]);
+        test_long_padding_iov(ctx, &tests[i]);
         test_verify_mic(ctx, &tests[i]);
         test_unwrap(ctx, &tests[i]);
         free_fake_context(ctx);
