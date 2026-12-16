@@ -392,6 +392,8 @@ local.properties
 
 /src/plugins/preauth/pkinit/pkinit_kdf_test
 
+/src/plugins/preauth/pkinit/t_pkinit_free
+
 /src/plugins/preauth/spake/t_vectors
 
 /src/po/*.mo
