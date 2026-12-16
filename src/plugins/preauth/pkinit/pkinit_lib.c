@@ -144,6 +144,7 @@ free_krb5_pa_pk_as_rep(krb5_pa_pk_as_rep **in)
     case choice_pa_pk_as_rep_dhInfo:
         krb5_free_data(NULL, (*in)->u.dh_Info.kdfID);
         free((*in)->u.dh_Info.dhSignedData.data);
+        krb5_free_data_contents(NULL, &(*in)->u.dh_Info.serverDHNonce);
         break;
     case choice_pa_pk_as_rep_encKeyPack:
         free((*in)->u.encKeyPack.data);
