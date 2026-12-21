@@ -478,7 +478,7 @@ verify_msgauth(const char *secret, const krad_packet *pkt,
 
     msgauth = krad_packet_get_attr(pkt, KRAD_ATTR_MESSAGE_AUTHENTICATOR, 0);
     if (msgauth == NULL)
-        return ENODATA;
+        return EBADMSG;
 
     retval = calculate_mac(secret, pkt, auth, mac);
     if (retval)
