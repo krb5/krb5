@@ -729,8 +729,14 @@ kg_fixup_padding_iov(OM_uint32 *minor_status, gss_iov_buffer_desc *iov,
     p = (unsigned char *)padding->buffer.value;
     padlength = p[padding->buffer.length - 1];
 
+    /*
+     * The message's communicated padding length must be non-zero and no more
+     * than the plaintext length.  If the caller's IOVs communicate an expected
+     * padding length (greater than one) then the message's pad length must be
+     * at least that large; we can shorten the data IOV but not lengthen it.
+     */
     if (data->buffer.length + padding->buffer.length < padlength ||
-        padlength == 0) {
+        padlength < padding->buffer.length || padlength == 0) {
         *minor_status = (OM_uint32)KRB5_BAD_MSIZE;
         return GSS_S_DEFECTIVE_TOKEN;
     }
