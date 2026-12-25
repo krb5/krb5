@@ -36,7 +36,8 @@
  *
  * 1. A pre-CFX wrap or MIC token processed with a CFX-only context causes a
  *    null pointer dereference.  (The token must use SEAL_ALG_NONE or it will
- *    be rejected.)  This vulnerability also applies to IOV unwrap.
+ *    be rejected.)  This vulnerability also applies to IOV unwrap, including
+ *    stream IOV unwrap.
  *
  * 2. A CFX wrap token with a different value of EC between the plaintext and
  *    encrypted copies will be erroneously accepted, which allows a message
@@ -277,14 +278,14 @@ write_cfx_header(uint16_t ec, uint8_t *out)
 }
 
 /* Unwrap a superficially valid RFC 1964 token with a CFX-only context, with
- * regular and IOV unwrap. */
+ * regular, IOV, and stream IOV unwrap. */
 static void
 test_bogus_1964_token(gss_ctx_id_t ctx)
 {
     OM_uint32 minor, major;
     unsigned char tokbuf[128];
     gss_buffer_desc in, out;
-    gss_iov_buffer_desc iov;
+    gss_iov_buffer_desc iov, siov[2];
 
     store_16_be(KG_TOK_SIGN_MSG, tokbuf);
     store_16_le(SGN_ALG_HMAC_MD5, tokbuf + 2);
@@ -301,6 +302,15 @@ test_bogus_1964_token(gss_ctx_id_t ctx)
     iov.type = GSS_IOV_BUFFER_TYPE_HEADER;
     iov.buffer = in;
     major = gss_unwrap_iov(&minor, ctx, NULL, NULL, &iov, 1);
+    if (major != GSS_S_DEFECTIVE_TOKEN)
+        abort();
+
+    siov[0].type = GSS_IOV_BUFFER_TYPE_STREAM;
+    siov[0].buffer = in;
+    siov[1].type = GSS_IOV_BUFFER_TYPE_DATA;
+    siov[1].buffer.length = 0;
+    siov[1].buffer.value = NULL;
+    major = gss_unwrap_iov(&minor, ctx, NULL, NULL, siov, 2);
     if (major != GSS_S_DEFECTIVE_TOKEN)
         abort();
 
