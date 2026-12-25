@@ -20,7 +20,7 @@ schpw_util_wrapper(void *server_handle,
 {
     kadm5_ret_t                 ret;
     kadm5_server_handle_t       handle = server_handle;
-    kadm5_principal_ent_rec     rec;
+    kadm5_principal_ent_rec     rec = { 0 };
 
     /*
      * If no target is explicitly provided, then the target principal
@@ -29,42 +29,48 @@ schpw_util_wrapper(void *server_handle,
     if (target == NULL)
         target = client;
 
-    /* If the client is changing its own password, require it to use an initial
-     * ticket, and enforce the policy min_life. */
-    if (krb5_principal_compare(handle->context, client, target)) {
-        if (!initial_flag) {
-            strlcpy(msg_ret, "Ticket must be derived from a password",
-                    msg_len);
-            return KADM5_AUTH_INITIAL;
-        }
-
-        ret = check_min_life(server_handle, target, msg_ret, msg_len);
-        if (ret != 0)
-            return ret;
-    }
-
     /* Fetch the target principal to canonicalize its name and check the
      * lockdown attribute. */
     ret = kadm5_get_principal(handle, target, &rec,
                               KADM5_PRINCIPAL | KADM5_ATTRIBUTES);
     if (ret) {
         strlcpy(msg_ret, "Target principal not found", msg_len);
-        return ret;
+        goto cleanup;
     }
+
+    /* If the client is changing its own password, require it to use an initial
+     * ticket, and enforce the policy min_life. */
+    if (krb5_principal_compare(handle->context, client, rec.principal)) {
+        if (!initial_flag) {
+            strlcpy(msg_ret, "Ticket must be derived from a password",
+                    msg_len);
+            ret = KADM5_AUTH_INITIAL;
+            goto cleanup;
+        }
+
+        ret = check_min_life(server_handle, rec.principal, msg_ret, msg_len);
+        if (ret != 0)
+            goto cleanup;
+    }
+
     if (!auth(handle->context, OP_CPW, client, rec.principal,
               NULL, NULL, NULL, NULL, 0)) {
         strlcpy(msg_ret, "Unauthorized request", msg_len);
         ret = KADM5_AUTH_CHANGEPW;
-    } else if (rec.attributes & KRB5_KDB_LOCKDOWN_KEYS) {
+        goto cleanup;
+    }
+    if (rec.attributes & KRB5_KDB_LOCKDOWN_KEYS) {
         strlcpy(msg_ret, "Principal keys are locked down", msg_len);
         ret = KADM5_PROTECT_KEYS;
+        goto cleanup;
     }
-    kadm5_free_principal_ent(handle, &rec);
-    if (ret)
-        return ret;
 
-    return kadm5_chpass_principal_util(server_handle, target, new_pw, ret_pw,
-                                       msg_ret, msg_len);
+    ret = kadm5_chpass_principal_util(server_handle, rec.principal, new_pw,
+                                      ret_pw, msg_ret, msg_len);
+
+cleanup:
+    kadm5_free_principal_ent(handle, &rec);
+    return ret;
 }
 
 kadm5_ret_t

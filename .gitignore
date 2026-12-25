@@ -418,6 +418,7 @@ local.properties
 /src/tests/rdreq
 /src/tests/replay
 /src/tests/responder
+/src/tests/setpw
 /src/tests/s2p
 /src/tests/s4u2proxy
 /src/tests/s4u2self
