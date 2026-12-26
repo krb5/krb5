@@ -20,6 +20,20 @@ realm.run([kpasswd, 'a'], input=pwinput, expected_code=2,
           expected_msg='Access denied: Unauthorized request')
 realm.run([kadminl, 'delprinc', 'a'])
 
+# Test that the self-service checks in the kpasswd server apply when a
+# set-password request names an alias of the client principal.
+mark('set-password self-service checks using alias target')
+realm.run([kadminl, 'addpol', '-minlife', '1 day', 'minlife'])
+realm.run([kadminl, 'modprinc', '-policy', 'minlife', 'user'])
+realm.run([kadminl, 'alias', 'a', realm.user_princ])
+realm.run(['./setpw', realm.user_princ, password('user'), 'user', 'abcd'],
+          expected_code=1, expected_msg='changed too recently')
+realm.run(['./setpw', realm.user_princ, password('user'), 'a', 'abcd'],
+          expected_code=1, expected_msg='changed too recently')
+realm.run([kadminl, 'delprinc', 'a'])
+realm.run([kadminl, 'modprinc', '-clearpolicy', 'user'])
+realm.run([kadminl, 'delpol', 'minlife'])
+
 # Mark a principal as expired and change its password through kinit.
 mark('password change via kinit')
 realm.run([kadminl, 'modprinc', '-pwexpire', '1 day ago', 'user'])
