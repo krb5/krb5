@@ -21,3 +21,5 @@ name_type principal(WELLKNOWN/ANONYMOUS@KRB5.TEST): 11
 524_converted_principal(host/e40-po.mit.edu@ATHENA.MIT.EDU): 'rcmd' 'e40-po' 'ATHENA.MIT.EDU'
 524_converted_principal(host/foobar.stanford.edu@stanford.edu): 'rcmd' 'foobar' 'IR.STANFORD.EDU'
 old principal: marc@MIT.EDU, modified principal: marc@CYGNUS.COM
+Parsed time was Fri Jan 15 12:00:00 2027
+Parsed time was Thu Jul 15 12:00:00 2027

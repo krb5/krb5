@@ -167,10 +167,12 @@ krb5_string_to_timestamp(char *string, krb5_timestamp *timestampp)
     static const int atime_format_table_nents =
         sizeof(atime_format_table)/sizeof(atime_format_table[0]);
 
-
+    /* Start with the current time for partial formats, but let mktime() decide
+     * whether daylight savings applies to specified time. */
     now = time((time_t *) NULL);
     if (localtime_r(&now, &timebuf2) == NULL)
         return EINVAL;
+    timebuf2.tm_isdst = -1;
     for (i=0; i<atime_format_table_nents; i++) {
         /* We reset every time throughout the loop as the manual page
          * indicated that no guarantees are made as to preserving timebuf
