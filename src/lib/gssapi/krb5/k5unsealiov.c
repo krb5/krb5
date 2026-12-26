@@ -499,6 +499,13 @@ kg_unseal_stream_iov(OM_uint32 *minor_status,
     case KG_TOK_MIC_MSG:
     case KG_TOK_WRAP_MSG:
     case KG_TOK_DEL_CTX:
+        if (ctx->seq == NULL) {
+            /* ctx was established using a newer enctype, and cannot process
+             * RFC 1964 tokens. */
+            code = 0;
+            major_status = GSS_S_DEFECTIVE_TOKEN;
+            goto cleanup;
+        }
         theader->buffer.length += ctx->cksum_size +
             kg_confounder_size(context, ctx->enc->keyblock.enctype);
 
