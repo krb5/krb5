@@ -185,6 +185,9 @@ krb5_string_to_timestamp(char *string, krb5_timestamp *timestampp)
                 continue;
             if (timebuf.tm_year <= 0)
                 continue;       /* clearly confused */
+            /* Daylight savings time may be in effect now but not at the
+             * specified time, or vice versa; let mktime() decide. */
+            timebuf.tm_isdst = -1;
             ret_time = mktime(&timebuf);
             if (ret_time == (time_t) -1)
                 continue;       /* clearly confused */

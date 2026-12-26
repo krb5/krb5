@@ -477,7 +477,7 @@ TEST_PROGS= t_walk_rtree t_kerb t_ser t_deltat t_expand t_authdata t_pac \
 	t_init_creds_step
 
 check-unix: $(TEST_PROGS) runenv.sh
-	$(RUN_TEST_LOCAL_CONF) ./t_kerb \
+	TZ=EST5EDT,M3.2.0,M11.1.0 $(RUN_TEST_LOCAL_CONF) ./t_kerb \
 		parse_name tytso \
 		parse_name tytso@SHAZAAM \
 		parse_name tytso/root@VEGGIE.COM \
@@ -501,6 +501,8 @@ check-unix: $(TEST_PROGS) runenv.sh
 		524_conv_principal host/e40-po.mit.edu@ATHENA.MIT.EDU \
 		524_conv_principal host/foobar.stanford.edu@stanford.edu \
 		set_realm marc@MIT.EDU CYGNUS.COM \
+		string_to_timestamp 20270115120000 \
+		string_to_timestamp 20270715120000 \
 		> test.out
 	cmp test.out $(srcdir)/t_ref_kerb.out
 	$(RM) test.out
