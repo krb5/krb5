@@ -434,7 +434,7 @@ kr_remote_free(krad_remote *rr)
         return;
 
     kr_remote_cancel_all(rr);
-    free(rr->secret);
+    zapfreestr(rr->secret);
     if (rr->info != NULL)
         free(rr->info->ai_addr);
     free(rr->info);
