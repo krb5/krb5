@@ -190,7 +190,7 @@ auth_generate_response(krb5_context ctx, const char *secret,
     /* Hash it. */
     retval = krb5_c_make_checksum(ctx, CKSUMTYPE_RSA_MD5, NULL, 0, &data,
                                   &hash);
-    free(data.data);
+    zapfree(data.data, data.length);
     if (retval != 0)
         return retval;
 

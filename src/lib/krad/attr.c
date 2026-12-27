@@ -244,7 +244,7 @@ user_password_decode(krb5_context ctx, const char *secret,
     while (*outlen > 0 && outbuf[*outlen - 1] == '\0')
         (*outlen)--;
 
-    krb5_free_data_contents(ctx, &tmp);
+    zapfree(tmp.data, tmp.length);
     return 0;
 }
 
