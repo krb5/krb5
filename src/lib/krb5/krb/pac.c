@@ -945,12 +945,21 @@ mspac_attr2type(const krb5_data *attr, uint32_t *type)
     if (attr->length > STRLENOF("urn:mspac:") &&
         strncasecmp(attr->data, "urn:mspac:", STRLENOF("urn:mspac:")) == 0)
     {
-        char *p = &attr->data[STRLENOF("urn:mspac:")];
-        char *endptr;
+        const char *p = attr->data + STRLENOF("urn:mspac:");
+        unsigned int len = attr->length - STRLENOF("urn:mspac:");
+        uint64_t n = 0;
 
-        *type = strtoul(p, &endptr, 10);
-        if (*type != 0 && *endptr == '\0')
+        /* attr is counted and is not necessarily null terminated, so decode
+         * the buffer type number without using string functions. */
+        for (i = 0; i < len; i++) {
+            if (p[i] < '0' || p[i] > '9' || n > UINT32_MAX)
+                return ENOENT;
+            n = n * 10 + (p[i] - '0');
+        }
+        if (n != 0 && n <= UINT32_MAX) {
+            *type = n;
             return 0;
+        }
     }
 
     return ENOENT;

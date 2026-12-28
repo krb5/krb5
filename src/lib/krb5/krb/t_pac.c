@@ -898,6 +898,66 @@ test_pac_verify_marks_verified(krb5_context context, krb5_const_principal p)
     krb5_free_principal(context, wrong);
 }
 
+/*
+ * Check that an attribute name is treated as a counted string.  A caller of
+ * gss_get_name_attribute() may supply a buffer which is not null terminated,
+ * so the "urn:mspac:" type number must be decoded using only the bytes within
+ * the attribute length.
+ */
+static void
+test_mspac_attr_name_length(krb5_context context)
+{
+    krb5_error_code ret;
+    krb5_authdata_context adctx;
+    krb5_data attrs, attr, value, display_value;
+    krb5_boolean authenticated, complete;
+    struct k5buf buf;
+    char *name;
+    int more = -1;
+
+    /* Serialize an authdata context containing a verified copy of saved_pac,
+     * in the form accepted by krb5_authdata_import_attributes(). */
+    k5_buf_init_dynamic(&buf);
+    k5_buf_add_uint32_be(&buf, 1);
+    k5_buf_add_uint32_be(&buf, sizeof("mspac") - 1);
+    k5_buf_add_len(&buf, "mspac", sizeof("mspac") - 1);
+    k5_buf_add_uint32_be(&buf, sizeof(saved_pac));
+    k5_buf_add_len(&buf, saved_pac, sizeof(saved_pac));
+    k5_buf_add_uint32_be(&buf, 1);
+    if (k5_buf_status(&buf) != 0)
+        err(context, ENOMEM, "k5_buf_add_len");
+    attrs = make_data(buf.data, buf.len);
+
+    ret = krb5_authdata_context_init(context, &adctx);
+    if (ret)
+        err(context, ret, "krb5_authdata_context_init");
+    ret = krb5_authdata_import_attributes(context, adctx, AD_USAGE_MASK,
+                                          &attrs);
+    if (ret)
+        err(context, ret, "krb5_authdata_import_attributes");
+
+    /* The attribute is "urn:mspac:1".  The trailing "999" lies in the same
+     * allocation but outside the attribute, and must not be read. */
+    name = k5memdup("urn:mspac:1999", sizeof("urn:mspac:1999") - 1, &ret);
+    if (name == NULL)
+        err(context, ret, "k5memdup");
+    attr = make_data(name, sizeof("urn:mspac:1") - 1);
+
+    ret = krb5_authdata_get_attribute(context, adctx, &attr, &authenticated,
+                                      &complete, &value, &display_value,
+                                      &more);
+    if (ret)
+        err(context, ret, "krb5_authdata_get_attribute");
+    if (value.length != type_1_length)
+        err(context, 0, "wrong PAC buffer returned for urn:mspac:1");
+
+    krb5_free_data_contents(context, &value);
+    krb5_free_data_contents(context, &display_value);
+    free(name);
+    krb5_authdata_context_free(context, adctx);
+    k5_buf_free(&buf);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -924,6 +984,8 @@ main(int argc, char **argv)
     /* Check a pre-saved PAC. */
     check_pac(context, -1, saved_pac, sizeof(saved_pac), authtime, p,
               type_1_length, 0, &member_keyblock, &kdc_keyblock);
+
+    test_mspac_attr_name_length(context);
 
     /* Check S4U2Self PACs. */
     {
