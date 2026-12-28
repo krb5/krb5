@@ -1272,6 +1272,7 @@ decode_krb5_setpw_req(const krb5_data *code, krb5_data **password_out,
     *data = req->password;
     *password_out = data;
     *target_out = req->target;
+    free(req);
     return 0;
 }
 
