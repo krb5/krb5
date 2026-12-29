@@ -175,11 +175,13 @@ kg_seqstate_internalize(g_seqnum_state *argp, krb5_octet **buffer,
     /* Read in and check our trailing magic number */
     if (krb5_ser_unpack_int32(&ibuf, &bp, &remain)) {
         g_seqstate_free(*argp);
+        *argp = NULL;
         return (EINVAL);
     }
 
     if (ibuf != KV5M_GSS_QUEUE) {
         g_seqstate_free(*argp);
+        *argp = NULL;
         return (EINVAL);
     }
 
@@ -669,16 +671,30 @@ kg_ctx_internalize(krb5_context kcontext, krb5_gss_ctx_id_t *argp,
                 *lenremain = remain;
                 *argp = ctx;
             } else {
+                OM_uint32 tmpmin;
+
                 if (ctx->seq)
                     krb5_k_free_key(kcontext, ctx->seq);
                 if (ctx->enc)
                     krb5_k_free_key(kcontext, ctx->enc);
                 if (ctx->subkey)
                     krb5_k_free_key(kcontext, ctx->subkey);
+                if (ctx->acceptor_subkey)
+                    krb5_k_free_key(kcontext, ctx->acceptor_subkey);
                 if (ctx->there)
                     kg_release_name(kcontext, &ctx->there);
                 if (ctx->here)
                     kg_release_name(kcontext, &ctx->here);
+                if (ctx->seqstate)
+                    g_seqstate_free(ctx->seqstate);
+                if (ctx->auth_context)
+                    krb5_auth_con_free(kcontext, ctx->auth_context);
+                if (ctx->mech_used)
+                    krb5_gss_release_oid(&tmpmin, &ctx->mech_used);
+                if (ctx->authdata)
+                    krb5_free_authdata(kcontext, ctx->authdata);
+                if (ctx->k5_context)
+                    krb5_free_context(ctx->k5_context);
                 xfree(ctx);
             }
         }
