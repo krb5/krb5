@@ -54,6 +54,8 @@ static char sccsid[] = "@(#)hash_page.c	8.11 (Berkeley) 11/7/95";
  *      open_temp
  */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #ifdef DEBUG
@@ -64,7 +66,6 @@ static char sccsid[] = "@(#)hash_page.c	8.11 (Berkeley) 11/7/95";
 #include <string.h>
 #include <unistd.h>
 
-#include "db-int.h"
 #include "hash.h"
 #include "page.h"
 #include "extern.h"

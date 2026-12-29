@@ -35,14 +35,14 @@
 static char sccsid[] = "@(#)db.c	8.4 (Berkeley) 2/21/94";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <errno.h>
 #include <fcntl.h>
 #include <stddef.h>
 #include <stdio.h>
-
-#include "db-int.h"
 
 DB *
 kdb2_dbopen(const char *fname, int flags, int mode, DBTYPE type,

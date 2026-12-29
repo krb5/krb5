@@ -70,6 +70,8 @@ static char copyright[] =
 static char sccsid[] = "@(#)dbtest.c	8.17 (Berkeley) 9/1/94";
 #endif /* not lint */
 
+#include "db-int.h"
+
 #include <sys/param.h>
 #include <sys/stat.h>
 
@@ -82,7 +84,6 @@ static char sccsid[] = "@(#)dbtest.c	8.17 (Berkeley) 9/1/94";
 #include <string.h>
 #include <unistd.h>
 
-#include "db-int.h"
 #include "btree.h"
 
 enum S { COMMAND, COMPARE, GET, PUT, REMOVE, SEQ, SEQFLAG, KEY, DATA };

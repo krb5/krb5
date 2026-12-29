@@ -38,12 +38,13 @@
 static char sccsid[] = "@(#)hsearch.c	8.5 (Berkeley) 9/21/94";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <fcntl.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "search.h"
 
 static DB *dbp = NULL;

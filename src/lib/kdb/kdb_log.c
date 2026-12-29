@@ -4,12 +4,12 @@
  * Use is subject to license terms.
  */
 
+#include <k5-int.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/mman.h>
-#include <k5-int.h>
 #include <stdlib.h>
 #include <limits.h>
 #include <syslog.h>

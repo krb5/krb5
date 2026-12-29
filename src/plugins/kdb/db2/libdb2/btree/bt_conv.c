@@ -38,12 +38,13 @@
 static char sccsid[] = "@(#)bt_conv.c	8.5 (Berkeley) 8/17/94";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/param.h>
 
 #include <stdio.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "btree.h"
 
 static void mswap __P((PAGE *));

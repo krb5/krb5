@@ -50,10 +50,11 @@ static char sccsid[] = "@(#)hash_debug.c	8.4 (Berkeley) 11/7/95";
  * External
  *	__dump_bucket
  */
+#include "db-int.h"
+
 #include <stdio.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "hash.h"
 #include "page.h"
 #include "extern.h"

@@ -62,6 +62,8 @@
 static char sccsid[] = "@(#)bt_seq.c	8.9 (Berkeley) 6/20/95";
 #endif /* LIBC_SCCS and not lint */
 
+#include "db-int.h"
+
 #include <sys/types.h>
 
 #include <errno.h>
@@ -70,7 +72,6 @@ static char sccsid[] = "@(#)bt_seq.c	8.9 (Berkeley) 6/20/95";
 #include <stdlib.h>
 #include <string.h>
 
-#include "db-int.h"
 #include "btree.h"
 
 static int __bt_first __P((BTREE *, const DBT *, EPG *, int *));
