@@ -943,6 +943,9 @@ int gss_krb5int_rotate_left (void *ptr, size_t bufsiz, size_t rc);
 krb5_error_code
 kg_release_cred(krb5_context context, krb5_gss_cred_id_t cred);
 
+void
+kg_release_ctx(krb5_gss_ctx_id_t ctx);
+
 /* naming_exts.c */
 #define KG_INIT_NAME_NO_COPY 0x1
 

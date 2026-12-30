@@ -678,18 +678,7 @@ kg_new_connection(
 
 cleanup:
     krb5_free_creds(context, k_cred);
-    if (ctx_free) {
-        if (ctx_free->auth_context)
-            krb5_auth_con_free(context, ctx_free->auth_context);
-        if (ctx_free->here)
-            kg_release_name(context, &ctx_free->here);
-        if (ctx_free->there)
-            kg_release_name(context, &ctx_free->there);
-        if (ctx_free->subkey)
-            krb5_k_free_key(context, ctx_free->subkey);
-        xfree(ctx_free);
-    }
-
+    kg_release_ctx(ctx_free);
     *minor_status = code;
     return (major_status);
 }
