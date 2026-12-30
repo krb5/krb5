@@ -91,4 +91,51 @@ for realm in multidb_realms(start_kdc=False):
     load_dump_check_compare(realm, ['-r13'], srcdump_r13)
     load_dump_check_compare(realm, ['-b7'], srcdump_b7)
 
+# Policy names and key/salt lists can contain spaces, and a key/salt
+# list can be empty.  Check that they survive a dump/load cycle in each
+# format which includes them.
+realm = K5Realm(create_host=False, start_kdc=False)
+dumpfile = os.path.join(realm.testdir, 'dump')
+dumpfile2 = os.path.join(realm.testdir, 'dump2')
+realm.run([kadminl, 'addpol', '-minlength', '7', 'two words'])
+realm.run([kadminl, 'addpol', ' leading'])
+realm.run([kadminl, 'addpol', 'trailing '])
+realm.run([kadminl, 'addpol', '-allowedkeysalts', 'aes256-cts, aes128-cts',
+           'kslist'])
+realm.run([kadminl, 'addpol', '-allowedkeysalts', '', 'ksempty'])
+realm.run([kadminl, 'modprinc', '-policy', 'two words', realm.user_princ])
+for opt in ([], ['-r18'], ['-r13'], ['-b7']):
+    mark('policy fields with spaces %s' % ' '.join(opt))
+    realm.run([kdb5_util, 'dump'] + opt + [dumpfile])
+    realm.run([kdb5_util, 'load'] + opt + [dumpfile])
+    realm.run([kadminl, 'getpol', 'two words'],
+              expected_msg='Minimum password length: 7')
+    realm.run([kdb5_util, 'dump'] + opt + [dumpfile2])
+    if not cmp(dumpfile, dumpfile2, False):
+        fail('Dump output changed after load')
+
+# Check that malformed policy records are rejected.
+mark('malformed policy records')
+realm.run([kdb5_util, 'dump', dumpfile])
+with open(dumpfile) as f:
+    contents = f.read()
+pol18 = '\t0\t0\t1\t1\t1\t0\t0\t0\t0'
+for rec, msg in (('policy', 'cannot parse policy name'),
+                 ('policy\t', 'cannot parse policy name'),
+                 ('policy\tabc', 'cannot parse policy name'),
+                 ('policy\tabc\n', 'cannot parse policy name'),
+                 ('policy\t' + pol18 + '\n', 'cannot parse policy name'),
+                 ('policy\t' + 'a' * 1024 + pol18 + '\n',
+                  'cannot parse policy name'),
+                 ('policy\tabc\t', 'cannot parse policy (-1 read)'),
+                 ('policy\tabc\t0\t0\n', 'cannot parse policy (2 read)'),
+                 ('policy\tabc' + pol18 + '\t0\t0\t0\taes256-cts\n',
+                  'cannot parse policy key/salt list'),
+                 ('policy\tabc' + pol18 + '\t0\t0\t0\t-\t\n',
+                  'cannot parse policy key/salt list')):
+    with open(dumpfile2, 'w') as f:
+        f.write(contents + rec)
+    realm.run([kdb5_util, 'load', dumpfile2], expected_code=1,
+              expected_msg=msg)
+
 success('Dump/load tests')
