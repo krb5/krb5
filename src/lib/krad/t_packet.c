@@ -32,6 +32,19 @@
 #define ACCEPT_PACKET 0
 #define REJECT_PACKET 1
 
+/* An Access-Request containing a User-Name attribute, but no
+ * Message-Authenticator attribute. */
+static const unsigned char unauth_request[] = {
+    KRAD_CODE_ACCESS_REQUEST,
+    0x2a,                       /* identifier */
+    0x00, 0x17,                 /* length */
+    0x01, 0x02, 0x03, 0x04,     /* authenticator */
+    0x05, 0x06, 0x07, 0x08,
+    0x09, 0x0a, 0x0b, 0x0c,
+    0x0d, 0x0e, 0x0f, 0x10,
+    KRAD_ATTR_USER_NAME, 0x03, 'x'
+};
+
 static krad_packet *packets[3];
 
 static const krad_packet *
@@ -173,6 +186,7 @@ main(int argc, const char **argv)
     const krad_packet *dupreq;
     const krb5_data *encpkt;
     krad_packet *decreq;
+    krb5_data buf;
 
     username = string2data("testUser");
 
@@ -182,6 +196,12 @@ main(int argc, const char **argv)
     }
 
     noerror(krb5_init_context(&ctx));
+
+    /* A request which requires a Message-Authenticator attribute must be
+     * rejected when it does not contain one. */
+    buf = make_data((char *)unauth_request, sizeof(unauth_request));
+    insist(krad_packet_decode_request(ctx, "foo", &buf, NULL, NULL, &dupreq,
+                                      &decreq) == EBADMSG);
 
     password = string2data("accept");
     noerror(make_packet(ctx, &username, &password, &packets[ACCEPT_PACKET]));
