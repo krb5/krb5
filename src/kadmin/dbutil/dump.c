@@ -41,10 +41,6 @@ static krb5_boolean mkey_convert;
 krb5_keyblock new_master_keyblock;
 krb5_kvno new_mkvno;
 
-#define K5Q1(x) #x
-#define K5Q(x) K5Q1(x)
-#define K5CONST_WIDTH_SCANF_STR(x) "%" K5Q(x) "s"
-
 typedef krb5_error_code (*dump_func)(krb5_context context,
                                      krb5_db_entry *entry, const char *name,
                                      FILE *fp, krb5_boolean verbose,
@@ -504,6 +500,39 @@ read_octet_string(FILE *f, unsigned char *buf, int len)
     return 0;
 }
 
+/*
+ * Read a tab, followed by a string field which is terminated by another tab.
+ * The field may be empty or contain spaces.  Return non-zero if the input does
+ * not have this form or if the field does not fit in buf.
+ */
+static int
+read_string_field(FILE *f, char *buf, size_t bufsize)
+{
+    int c;
+    size_t len = 0;
+
+    if (fgetc(f) != '\t')
+        return 1;
+    while ((c = fgetc(f)) != '\t') {
+        if (c == EOF || c == '\n' || len + 1 >= bufsize)
+            return 1;
+        buf[len++] = c;
+    }
+    buf[len] = '\0';
+    return 0;
+}
+
+/* Read a policy name, beginning with the tab after the record type. */
+static int
+read_policy_name(FILE *f, char *buf, size_t bufsize)
+{
+    if (read_string_field(f, buf, bufsize) != 0 || *buf == '\0') {
+        fprintf(stderr, _("cannot parse policy name\n"));
+        return 1;
+    }
+    return 0;
+}
+
 /* Read the end of a dumpfile record. */
 static void
 read_record_end(FILE *f, const char *fn, int lineno)
@@ -807,12 +836,13 @@ process_k5beta7_policy(krb5_context context, const char *fname, FILE *filep,
     (*linenop)++;
     rec.name = namebuf;
 
-    nread = fscanf(filep, "%1023s\t%u\t%u\t%u\t%u\t%u\t%u", rec.name,
-                   &rec.pw_min_life, &rec.pw_max_life, &rec.pw_min_length,
-                   &rec.pw_min_classes, &rec.pw_history_num, &refcnt);
-    if (nread == EOF)
-        return -1;
-    if (nread != 7) {
+    if (read_policy_name(filep, namebuf, sizeof(namebuf)) != 0)
+        return 1;
+
+    nread = fscanf(filep, "%u\t%u\t%u\t%u\t%u\t%u", &rec.pw_min_life,
+                   &rec.pw_max_life, &rec.pw_min_length, &rec.pw_min_classes,
+                   &rec.pw_history_num, &refcnt);
+    if (nread != 6) {
         fprintf(stderr, _("cannot parse policy (%d read)\n"), nread);
         return 1;
     }
@@ -844,14 +874,15 @@ process_r1_8_policy(krb5_context context, const char *fname, FILE *filep,
     (*linenop)++;
     rec.name = namebuf;
 
-    nread = fscanf(filep, "%1023s\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u",
-                   rec.name, &rec.pw_min_life, &rec.pw_max_life,
-                   &rec.pw_min_length, &rec.pw_min_classes,
-                   &rec.pw_history_num, &refcnt, &rec.pw_max_fail,
-                   &rec.pw_failcnt_interval, &rec.pw_lockout_duration);
-    if (nread == EOF)
-        return -1;
-    if (nread != 10) {
+    if (read_policy_name(filep, namebuf, sizeof(namebuf)) != 0)
+        return 1;
+
+    nread = fscanf(filep, "%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u",
+                   &rec.pw_min_life, &rec.pw_max_life, &rec.pw_min_length,
+                   &rec.pw_min_classes, &rec.pw_history_num, &refcnt,
+                   &rec.pw_max_fail, &rec.pw_failcnt_interval,
+                   &rec.pw_lockout_duration);
+    if (nread != 9) {
         fprintf(stderr, _("cannot parse policy (%d read)\n"), nread);
         return 1;
     }
@@ -885,19 +916,20 @@ process_r1_11_policy(krb5_context context, const char *fname, FILE *filep,
     (*linenop)++;
     rec.name = namebuf;
 
+    if (read_policy_name(filep, namebuf, sizeof(namebuf)) != 0)
+        return 1;
+
     /*
      * Due to a historical error, iprop dumps use the same version before and
      * after the 1.11 policy extensions.  So we need to accept both 1.8-format
      * and 1.11-format policy entries.  Begin by reading the 1.8 fields.
      */
-    nread = fscanf(filep, "%1023s\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u",
-                   rec.name, &rec.pw_min_life, &rec.pw_max_life,
-                   &rec.pw_min_length, &rec.pw_min_classes,
-                   &rec.pw_history_num, &refcnt, &rec.pw_max_fail,
-                   &rec.pw_failcnt_interval, &rec.pw_lockout_duration);
-    if (nread == EOF)
-        return -1;
-    if (nread != 10) {
+    nread = fscanf(filep, "%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u\t%u",
+                   &rec.pw_min_life, &rec.pw_max_life, &rec.pw_min_length,
+                   &rec.pw_min_classes, &rec.pw_history_num, &refcnt,
+                   &rec.pw_max_fail, &rec.pw_failcnt_interval,
+                   &rec.pw_lockout_duration);
+    if (nread != 9) {
         fprintf(stderr, _("cannot parse policy (%d read)\n"), nread);
         return 1;
     }
@@ -909,15 +941,17 @@ process_r1_11_policy(krb5_context context, const char *fname, FILE *filep,
     if (c != '\n') {
         /* Read the additional 1.11-format fields. */
         rec.allowed_keysalts = keysaltbuf;
-        nread = fscanf(filep, "%u\t%u\t%u\t"
-                       K5CONST_WIDTH_SCANF_STR(KRB5_KDB_MAX_ALLOWED_KS_LEN)
-                       "\t%hd", &rec.attributes, &rec.max_life,
-                       &rec.max_renewable_life, rec.allowed_keysalts,
-                       &rec.n_tl_data);
+        nread = fscanf(filep, "%u\t%u\t%u", &rec.attributes, &rec.max_life,
+                       &rec.max_renewable_life);
         if (nread == EOF)
             return -1;
-        if (nread != 5) {
+        if (nread != 3) {
             fprintf(stderr, _("cannot parse policy (%d read)\n"), nread);
+            return 1;
+        }
+        if (read_string_field(filep, keysaltbuf, sizeof(keysaltbuf)) != 0 ||
+            fscanf(filep, "%hd", &rec.n_tl_data) != 1) {
+            fprintf(stderr, _("cannot parse policy key/salt list\n"));
             return 1;
         }
 
@@ -963,7 +997,7 @@ process_tagged(krb5_context context, const char *fname, FILE *filep,
     int nread;
     char rectype[100];
 
-    nread = fscanf(filep, "%99s\t", rectype);
+    nread = fscanf(filep, "%99s", rectype);
     if (nread == EOF)
         return -1;
     if (nread != 1)
