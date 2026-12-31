@@ -529,6 +529,13 @@ decode_packet(krb5_context ctx, const char *secret, const krb5_data *buffer,
     if (retval != 0)
         goto error;
 
+    /* Reject the packet if it must carry a Message-Authenticator attribute
+     * but does not, as its contents would otherwise be unauthenticated. */
+    if (requires_msgauth(secret, pkt_code_get(tmp)) && !has_pkt_msgauth(tmp)) {
+        retval = EBADMSG;
+        goto error;
+    }
+
     *pkt = tmp;
     return 0;
 
