@@ -77,6 +77,9 @@
  *     longer than the pad length in the plaintext causes an integer underflow
  *     when compensating the data and padding buffers, leaving the data buffer
  *     longer than its contents.
+ *
+ * 11. A pre-CFX wrap or MIC token with a sequence number of 2^31 or greater
+ *     causes an undefined shift when decoding the sequence number.
  */
 
 #include "k5-int.h"
@@ -588,6 +591,47 @@ test_unwrap(gss_ctx_id_t ctx, const struct test *test)
     unwraptest(ctx, &message, &token);
 }
 
+/* Process wrap and MIC tokens with sequence numbers of 2^31 or greater, and
+ * check that the sequence numbers are decoded correctly. */
+static void
+test_large_seqnum(gss_ctx_id_t ctx)
+{
+    OM_uint32 major, minor;
+    gss_union_ctx_id_t uctx = (gss_union_ctx_id_t)ctx;
+    krb5_gss_ctx_id_t kgctx = (krb5_gss_ctx_id_t)uctx->internal_ctx_id;
+    gss_buffer_desc message, wrap, mic, unwrapped;
+    uint8_t msg[] = "message";
+    uint32_t seqnum = 0x81828384;
+
+    message.value = msg;
+    message.length = sizeof(msg) - 1;
+
+    /* Create the tokens as the initiator. */
+    kgctx->initiate = 1;
+    kgctx->seq_send = seqnum;
+    major = gss_wrap(&minor, ctx, 1, GSS_C_QOP_DEFAULT, &message, NULL, &wrap);
+    check_gsserr("gss_wrap", major, minor);
+    major = gss_get_mic(&minor, ctx, GSS_C_QOP_DEFAULT, &message, &mic);
+    check_gsserr("gss_get_mic", major, minor);
+    kgctx->initiate = 0;
+
+    /* Process them as the acceptor, with sequence checking. */
+    free(kgctx->seqstate);
+    if (g_seqstate_init(&kgctx->seqstate, seqnum, 1, 1, 0) != 0)
+        abort();
+    major = gss_unwrap(&minor, ctx, &wrap, &unwrapped, NULL, NULL);
+    if (major != GSS_S_COMPLETE || unwrapped.length != message.length ||
+        memcmp(unwrapped.value, message.value, unwrapped.length) != 0)
+        abort();
+    major = gss_verify_mic(&minor, ctx, &message, &mic, NULL);
+    if (major != GSS_S_COMPLETE)
+        abort();
+
+    (void)gss_release_buffer(&minor, &wrap);
+    (void)gss_release_buffer(&minor, &mic);
+    (void)gss_release_buffer(&minor, &unwrapped);
+}
+
 /* Process wrap and MIC tokens with incomplete headers. */
 static void
 test_short_header(gss_ctx_id_t ctx)
@@ -837,6 +881,7 @@ main(int argc, char **argv)
         test_long_padding_iov(ctx, &tests[i]);
         test_verify_mic(ctx, &tests[i]);
         test_unwrap(ctx, &tests[i]);
+        test_large_seqnum(ctx);
         free_fake_context(ctx);
     }
 

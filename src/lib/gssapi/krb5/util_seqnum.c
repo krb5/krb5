@@ -81,12 +81,9 @@ kg_get_seq_num(krb5_context context, krb5_key key, const uint8_t *cksum,
     *direction = plain[4];
     if (key->keyblock.enctype == ENCTYPE_ARCFOUR_HMAC ||
         key->keyblock.enctype == ENCTYPE_ARCFOUR_HMAC_EXP) {
-        *seqnum = (plain[3]|(plain[2]<<8) | (plain[1]<<16)| (plain[0]<<24));
+        *seqnum = load_32_be(plain);
     } else {
-        *seqnum = ((plain[0]) |
-                   (plain[1]<<8) |
-                   (plain[2]<<16) |
-                   (plain[3]<<24));
+        *seqnum = load_32_le(plain);
     }
 
     return(0);
