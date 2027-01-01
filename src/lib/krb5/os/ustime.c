@@ -47,8 +47,9 @@ k5_time_with_offset(krb5_timestamp offset, krb5_int32 offset_usec,
     retval = krb5_crypto_us_timeofday(&sec, &usec);
     if (retval)
         return retval;
-    usec += offset_usec;
-    if (usec > 1000000) {
+    /* Discard any whole seconds so that the addition can't overflow. */
+    usec += offset_usec % 1000000;
+    if (usec >= 1000000) {
         usec -= 1000000;
         sec = ts_incr(sec, 1);
     }
