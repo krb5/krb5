@@ -1524,7 +1524,8 @@ note_req_timestamp(krb5_context context, krb5_init_creds_context ctx,
     if (k5_time_with_offset(0, 0, &now, &usec) != 0)
         return;
     ctx->pa_offset = ts_delta(kdc_time, now);
-    ctx->pa_offset_usec = kdc_usec - usec;
+    /* kdc_usec has not been range-checked, so avoid overflow. */
+    ctx->pa_offset_usec = kdc_usec % 1000000 - usec;
     ctx->pa_offset_state = (ctx->fast_state->armor_key != NULL) ?
         AUTH_OFFSET : UNAUTH_OFFSET;
 }
