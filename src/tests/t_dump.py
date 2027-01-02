@@ -1,5 +1,9 @@
 from k5test import *
 from filecmp import cmp
+import glob
+import resource
+import signal
+import subprocess
 
 def dump_compare(realm, opt, srcfile):
     mark('dump comparison against %s' % os.path.basename(srcfile))
@@ -17,6 +21,28 @@ def load_dump_check_compare(realm, opt, srcfile):
               expected_msg='Number of keys: 0')
     realm.run([kadminl, 'getpols'], expected_msg='testpol')
     dump_compare(realm, opt, srcfile)
+
+
+# Run a command which writes outfile, limiting the size of the files it
+# can write so that the output does not fit.  Expect it to fail.
+def run_limited(realm, args, outfile):
+    limit = os.path.getsize(outfile) // 2
+
+    def set_limit():
+        # Make writes past the limit fail instead of killing the process.
+        signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        hard = resource.getrlimit(resource.RLIMIT_FSIZE)[1]
+        resource.setrlimit(resource.RLIMIT_FSIZE, (limit, hard))
+
+    proc = subprocess.run(args, stdin=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          env=realm.env, preexec_fn=set_limit,
+                          universal_newlines=True)
+    output('*** Size-limited command: %s\n%s' % (args, proc.stdout))
+    if proc.returncode != 1:
+        fail('Unexpected exit code %d from size-limited command' %
+             proc.returncode)
+    return proc.stdout
 
 
 for realm in multidb_realms(start_kdc=False):
@@ -67,6 +93,27 @@ for realm in multidb_realms(start_kdc=False):
     out = realm.run([kadminl, 'getpols'])
     if 'compat\n' not in out or 'fred\n' not in out or 'barney\n' not in out:
         fail('Missing policy after second load')
+
+    # Check that a failure to write the dump is reported, and that it
+    # leaves the previous dump file in place and no temporary file.
+    mark('dump write errors')
+    with open(dumpfile, 'rb') as f:
+        olddump = f.read()
+    out = run_limited(realm, [kdb5_util, 'dump', dumpfile], dumpfile)
+    if 'while writing dump output' not in out:
+        fail('Expected error message not found for dump write error')
+    with open(dumpfile, 'rb') as f:
+        if f.read() != olddump:
+            fail('Dump file modified after write error')
+    if glob.glob(dumpfile + '-*'):
+        fail('Temporary dump file left behind after write error')
+
+    tabfile = os.path.join(realm.testdir, 'tabdump')
+    tabdump_cmd = [kdb5_util, 'tabdump', '-o', tabfile, 'keyinfo']
+    realm.run(tabdump_cmd)
+    out = run_limited(realm, tabdump_cmd, tabfile)
+    if 'performing tabular dump' not in out:
+        fail('Expected error message not found for tabdump write error')
 
     srcdumpdir = os.path.join(srctop, 'tests', 'dumpfiles')
     srcdump = os.path.join(srcdumpdir, 'dump')

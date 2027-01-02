@@ -631,13 +631,12 @@ setup_args(struct rec_args *args, struct tdtype *tdtype,
     return 0;
 }
 
-/* Clean up the state structure. */
-static void
+/* Clean up the state structure.  Return an error if any output was lost. */
+static krb5_error_code
 cleanup_args(struct rec_args *args)
 {
     rechandle_free(args->rh);
-    if (args->f != NULL)
-        fclose(args->f);
+    return finish_output(args->f != NULL ? args->f : stdout);
 }
 
 void
@@ -648,7 +647,7 @@ tabdump(int argc, char **argv)
     const char *rectype;
     struct rec_args args;
     struct tdopts opts;
-    krb5_error_code ret;
+    krb5_error_code ret, ret2;
 
     memset(&opts, 0, sizeof(opts));
     memset(&args, 0, sizeof(args));
@@ -688,7 +687,9 @@ tabdump(int argc, char **argv)
     if (i >= NTDTYPES)
         usage();
     ret = krb5_db_iterate(util_context, NULL, tditer, &args, 0);
-    cleanup_args(&args);
+    ret2 = cleanup_args(&args);
+    if (!ret)
+        ret = ret2;
     if (ret) {
         com_err(progname, ret, _("performing tabular dump"));
         exit_status++;

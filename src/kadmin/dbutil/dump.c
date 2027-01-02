@@ -154,12 +154,29 @@ error:
     exit(1);
 }
 
+/* Flush f and close it if it isn't stdout.  Return an error if any of the
+ * output written to f was lost. */
+krb5_error_code
+finish_output(FILE *f)
+{
+    krb5_error_code ret = 0;
+
+    if (fflush(f) == EOF)
+        ret = errno;
+    else if (ferror(f))
+        ret = EIO;
+    if (f != stdout && fclose(f) == EOF && ret == 0)
+        ret = errno;
+    return ret;
+}
+
 /* Rename new dump file into place. */
 static void
 finish_ofile(char *ofile, char **tmpname)
 {
     if (rename(*tmpname, ofile) == -1) {
         com_err(progname, errno, _("while renaming dump file into place"));
+        unlink(*tmpname);
         exit(1);
     }
     free(*tmpname);
@@ -213,7 +230,10 @@ cleanup:
 static void
 update_ok_file(krb5_context context, int fd)
 {
-    write(fd, "", 1);
+    if (write(fd, "", 1) != 1) {
+        com_err(progname, errno, _("while writing 'ok' file"));
+        exit_status++;
+    }
     krb5_lock_file(context, fd, KRB5_LOCKMODE_UNLOCK);
     close(fd);
 }
@@ -1346,8 +1366,13 @@ dump_db(int argc, char **argv)
         }
     }
 
+    ret = finish_output(f);
+    if (ret) {
+        com_err(progname, ret, _("while writing dump output"));
+        goto error;
+    }
+
     if (f != stdout) {
-        fclose(f);
         finish_ofile(ofile, &tmpofile);
         update_ok_file(util_context, ok_fd);
     }
