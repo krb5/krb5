@@ -137,7 +137,7 @@ token_type_free(token_type *type)
 
     free(type->name);
     free(type->server);
-    free(type->secret);
+    zapfreestr(type->secret);
     profile_free_list(type->indicators);
 }
 
@@ -273,7 +273,7 @@ token_type_decode(profile_t profile, const char *name, token_type *out)
 cleanup:
     free(name_copy);
     free(server);
-    free(secret);
+    zapfreestr(secret);
     profile_free_list(indicators);
     return retval;
 }
